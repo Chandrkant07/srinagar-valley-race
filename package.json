@@ -1,0 +1,8 @@
+{
+  "name": "srinagar-valley-race",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "three": "0.188.0"
+  }
+}
