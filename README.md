@@ -4,6 +4,20 @@ Four 4x4s race along a snowy mountain road in Kashmir at sunset. Built with thre
 
 **Play now: https://srinagar-valley-race.vercel.app**
 
+![The red jeep and Green 12 race through a snowy village at sunset](docs/images/village-sunset.jpg)
+
+## Screenshots
+
+All pictures are taken from the running game.
+
+| Past the frozen lake | Side by side with Green 12 |
+| --- | --- |
+| ![Jeeps racing beside a frozen lake](docs/images/frozen-lake.jpg) | ![Green 12 alongside the red jeep in the pine forest](docs/images/overtake.jpg) |
+
+**Speed and position at the bottom left, technique switches on the right**
+
+![The game with its speed, position and techniques panels showing](docs/images/game-panels.jpg)
+
 ## How to play
 
 1. Open the link on a computer with a keyboard. There is nothing to install.
