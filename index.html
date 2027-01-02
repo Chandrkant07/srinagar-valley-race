@@ -8,6 +8,7 @@
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#86b2d8;font:14px/1.4 "Segoe UI",system-ui,sans-serif;color:#13202e}
   canvas{display:block}
+  #panel,#hud,#top,#big,#touch,#card{z-index:1}
   [hidden]{display:none!important}
   button,input{font:inherit;color:inherit}
   #panel{position:fixed;top:16px;right:16px;width:236px;max-height:calc(100% - 32px);box-sizing:border-box;overflow:auto;background:#f7fafcf0;border-radius:8px;padding:12px 14px}
@@ -68,15 +69,19 @@
   .step.up>div{color:#13202e}
   .p1.up>div{height:100px;background:#f4c531}.p2.up>div{height:72px;background:#c3ced9}.p3.up>div{height:50px;background:#d9975c}
   @media(prefers-reduced-motion:reduce){#big.medal{animation:none}.step *{transition:none}}
+  #map{width:112px;height:min(300px,calc(100vh - 330px));min-height:96px;background:#f7fafcf0;border-radius:8px}
+  #tags{position:fixed;inset:0;z-index:0;pointer-events:none}
+  #tags i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
   #tags span{position:fixed;left:0;top:0;padding:2px 8px;border-radius:5px;background:#13202ecc;color:#fff;font-size:13px;white-space:nowrap;pointer-events:none}
-  #touch{display:none}
-  body.clean #panel,body.clean #hud,body.clean #top,body.clean #tags,body.clean #touch{display:none}
+  #touch{display:none;position:relative}
+  body.clean #panel,body.clean #hud,body.clean #top,body.clean #tags,body.clean #map,body.clean #touch{display:none}
   :focus-visible{outline:2px solid #b32d1c;outline-offset:2px}
   @media(pointer:coarse){
     #help{display:none}
     #hud{left:50%;bottom:auto;top:8px;transform:translateX(-50%);padding:5px 10px;font-size:13px;white-space:nowrap}
     #fps{display:none}
-    body:not([data-screen=race]):not([data-screen=free]) #hud,body:not([data-screen=race]) #standings{display:none}
+    #map{width:84px;height:min(220px,calc(100vh - 262px));min-height:100px}
+    body:not([data-screen=race]) #map,body:not([data-screen=race]):not([data-screen=free]) #hud,body:not([data-screen=race]) #standings{display:none}
     #top{top:8px;left:8px}
     #standings{min-width:0;padding:5px 9px;font-size:12px}
     #panel{top:8px;right:8px;width:auto;max-width:200px;padding:9px 12px}
@@ -99,6 +104,7 @@
 <div id="top">
   <button id="menuBtn" type="button" hidden>Menu</button>
   <ol id="standings" aria-label="Standings" hidden></ol>
+  <canvas id="map" role="img" aria-label="Map of the track with every car" hidden></canvas>
 </div>
 <details id="panel">
   <summary>Techniques</summary>

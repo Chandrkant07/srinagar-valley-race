@@ -3,6 +3,7 @@ import { ENTRIES } from '../car.js';
 import { CODE_LENGTH, cleanCode, newCode } from '../net/link.js';
 import { clearConfetti, confetti } from './confetti.js';
 import { LENGTHS, LEVELS } from './game.js';
+import { TrackMap } from './map.js';
 
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(k => k !== null && k !== undefined)); return e; };
@@ -17,7 +18,7 @@ export class Ui {
     this.ctx = ctx; this.screen = 'menu'; this.set = { level: 'medium', length: 2000 }; this.tags = [0, 1, 2].map(() => $('tags').appendChild(el('span')));
     this.code = cleanCode(new URLSearchParams(location.search).get('room') || '');
     if (this.code.length === CODE_LENGTH) this.screen = 'friends';
-    $('menuBtn').onclick = () => this.toggle(); this.touch();
+    this.map = new TrackMap($('map')); $('menuBtn').onclick = () => this.toggle(); this.touch();
   }
   bind(game) { this.game = game; this.draw(); }
   get open() { return !$('card').hidden; }
@@ -68,7 +69,7 @@ export class Ui {
       lobby: () => this.lobby(), results: () => this.results(), pause: () => this.pause(),
     };
     card.replaceChildren(...(views[s]?.() ?? [])); card.hidden = !views[s]; $('menuBtn').hidden = !card.hidden;
-    $('standings').hidden = !g.racing || s === 'results'; $('board').hidden = !g.racing; this.tick();
+    $('standings').hidden = $('map').hidden = !g.racing || s === 'results'; $('board').hidden = !g.racing; this.tick();
   }
   friends() {
     const g = this.game, note = this.note; this.note = '';
@@ -130,13 +131,16 @@ export class Ui {
     const say = t < -3000 ? 'Get ready' : t < 0 ? String(Math.ceil(-t / 1000)) : t < 900 ? 'GO!' : this.cheer === 1 ? (this.place === 1 ? 'You won!' : `${nth(this.place)} place`) : '';
     if (big.textContent !== say) { big.textContent = say; big.className = this.cheer === 1 ? `medal m${this.place}` : ''; }
     const { camera } = this.ctx, v = new THREE.Vector3();
+    const list = g.racing ? g.standings() : [], others = list.filter(x => x.x !== g.seats[0]); // not over the car you follow
     this.tags.forEach((tag, i) => {
-      const x = g.racing && g.link ? g.seats[i + 1] : null, p = x && !g.isBot(x) && x.car.root.visible ? g.room.players.find(q => q.id === g.room.grid.find(w => w.seat === x.seat).id) : null;
-      if (p) v.copy(x.car.root.position).setY(x.car.root.position.y + 3).project(camera);
-      const show = p && v.z < 1 && x.car.root.position.distanceTo(camera.position) < 140; tag.hidden = !show; if (!show) return;
-      if (tag.textContent !== p.name) tag.textContent = p.name;
-      tag.style.transform = `translate(${(v.x + 1) / 2 * innerWidth}px,${(1 - v.y) / 2 * innerHeight}px) translate(-50%,-100%)`;
+      const x = others.find(o => o.x === g.seats[i + 1]), at = x?.x.car.root.position, far = x ? at.distanceTo(camera.position) : 0;
+      if (x) v.copy(at).setY(at.y + 3).project(camera);
+      const show = x && v.z < 1 && far > 4 && far < 160 && Math.abs(v.x) < 1.1 && this.screen !== 'results'; tag.hidden = !show; if (!show) return;
+      const key = `${x.seat} ${x.name}`; if (tag.dataset.key !== key) { tag.dataset.key = key; tag.replaceChildren(dot(x.entry), x.name); }
+      tag.style.zIndex = -Math.round(far); // the nearest name lies on top
+      tag.style.transform = `translate(${(v.x + 1) / 2 * innerWidth}px,${(1 - v.y) / 2 * innerHeight}px) translate(-50%,-100%) scale(${Math.max(0.75, Math.min(1, 1.1 - far / 200))})`;
     });
+    if (g.racing && !$('map').hidden) this.map.draw(g.room.length, list);
   }
   touch() {
     for (const b of document.querySelectorAll('#touch button')) {
