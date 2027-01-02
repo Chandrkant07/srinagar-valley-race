@@ -30,7 +30,7 @@ const world = new World(scene, materials);
 const cars = ENTRIES.map(entry => { const car = new Car(scene, entry); return { car, drive: new Drive(car) }; });
 const [{ car, drive }] = cars, race = new Race(cars.map(c => c.drive));
 const chase = new Chase(camera);
-const ctx = { scene, camera, renderer, light, materials, world, car, drive, cars, race, chase, gates: [new Gate(scene), new Gate(scene)], time: 0 };
+const ctx = { scene, camera, renderer, light, materials, world, car, drive, cars, race, chase, gates: [new Gate(scene, 'START'), new Gate(scene, 'FINISH')], time: 0 };
 world.update(car.root.position, Infinity);
 chase.update(0, drive, car);
 const fx = ctx.fx = new Fx(ctx);
@@ -42,6 +42,7 @@ let stale = false; // a new size wipes the picture, so it waits until just befor
 
 const DRIVE_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space']);
 let frozen = false;
+const CALM = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const ui = new Ui(ctx);
 const game = ctx.game = new Game(ctx, {
   changed: () => ui.changed(),
@@ -79,7 +80,7 @@ function tick(dt) {
   fx.before(dt);
   if (dt > 0) {
     ctx.time += dt; game.step(dt);
-    chase.update(dt, drive, car);
+    chase.update(dt, drive, car, game.finished && !CALM);
     for (const c of cars.slice(1)) { // a car right at the camera would fill the whole picture
       const p = c.car.root.position, clear = Math.hypot(p.x - camera.position.x, p.z - camera.position.z) > 3.4;
       for (const m of c.car.meshes) m.visible = clear;

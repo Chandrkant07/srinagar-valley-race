@@ -53,6 +53,21 @@
   #card .row button[aria-pressed=true]{background:#13202e;border-color:#13202e;color:#fff}
   #card fieldset:disabled button{cursor:default;opacity:.65}
   #big{position:fixed;left:0;right:0;top:20%;text-align:center;font-size:min(96px,20vw);font-weight:700;line-height:1;color:#fff;text-shadow:0 3px 18px #13202ecc;pointer-events:none}
+  #big:not(.medal){top:36%}
+  #big.medal{animation:pop .7s cubic-bezier(.2,1.5,.4,1)}
+  #big.m1{color:#ffd84a}#big.m2{color:#e6ecf2}#big.m3{color:#f0a869}
+  @keyframes pop{from{transform:scale(.2);opacity:0}}
+  #confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+  .podium{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;align-items:end;height:150px}
+  .step{display:flex;flex-direction:column;justify-content:flex-end;height:100%;overflow:hidden;text-align:center}
+  .step .who{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:13px;line-height:1.2;overflow-wrap:anywhere;padding-bottom:5px;opacity:0;transition:opacity .3s .6s}
+  .step.me .who{font-weight:700}
+  .who i{width:14px;height:14px;border-radius:4px}
+  .step>div{height:10px;border-radius:6px 6px 0 0;font-size:26px;font-weight:700;line-height:1;padding-top:8px;box-sizing:border-box;overflow:hidden;color:transparent;background:#d5dde5;transition:height .7s cubic-bezier(.2,1.3,.4,1),color .3s .3s}
+  .step.up .who{opacity:1}
+  .step.up>div{color:#13202e}
+  .p1.up>div{height:100px;background:#f4c531}.p2.up>div{height:72px;background:#c3ced9}.p3.up>div{height:50px;background:#d9975c}
+  @media(prefers-reduced-motion:reduce){#big.medal{animation:none}.step *{transition:none}}
   #tags span{position:fixed;left:0;top:0;padding:2px 8px;border-radius:5px;background:#13202ecc;color:#fff;font-size:13px;white-space:nowrap;pointer-events:none}
   #touch{display:none}
   body.clean #panel,body.clean #hud,body.clean #top,body.clean #tags,body.clean #touch{display:none}
@@ -104,6 +119,7 @@
   <button type="button" data-key="ArrowUp">Go</button>
 </div>
 <main id="card" hidden></main>
+<canvas id="confetti" width="1" height="1" aria-hidden="true"></canvas>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>

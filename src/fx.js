@@ -76,7 +76,7 @@ export class Fx {
     const { ctx, on } = this, { renderer: r, scene, camera, cars, world } = ctx, lead = cars[0];
     scene.updateMatrixWorld(); camera.updateMatrixWorld();
     if (on.ao) this.contact.update(world, lead.car.root.position);
-    if (this.needSun) this.sunMap.render(scene, lead.car.root.position, ctx.chase.yaw);
+    if (this.needSun) this.sunMap.render(scene, lead.car.root.position, ctx.chase.look);
     if (on.lake) this.lake.render(camera, -lead.drive.z, world); else this.lake.mesh.visible = false;
     if (this.usePost) this.post.render(scene, camera, on, cars, lead.car.root.position.y);
     else { r.setRenderTarget(null); r.render(scene, camera); }

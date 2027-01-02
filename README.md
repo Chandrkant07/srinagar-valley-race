@@ -24,6 +24,7 @@ Open the link on a computer or a phone. There is nothing to install.
 
 - **Race the computer:** pick a distance (1, 2 or 4 km) and how good the three computer cars are, then start. You start at the back of the grid.
 - **Race with friends:** up to four players. One player picks **Create a room** and sends the link or the 6-letter code. The others open the link, or type the code under **Race with friends**. The host starts the race. Empty seats can be filled with computer cars.
+- A race runs from the START banner to the FINISH banner. First, second and third place get confetti and a podium.
 - **Free drive:** the endless road, with no finish line.
 
 | Key | What it does |

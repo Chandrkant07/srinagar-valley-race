@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { ENTRIES } from '../car.js';
 import { CODE_LENGTH, cleanCode, newCode } from '../net/link.js';
+import { clearConfetti, confetti } from './confetti.js';
 import { LENGTHS, LEVELS } from './game.js';
 
 const $ = id => document.getElementById(id);
@@ -24,7 +25,7 @@ export class Ui {
   go(screen) { this.screen = screen; this.draw(); $('card').querySelector('button.main,input')?.focus({ preventScroll: true }); }
   toggle() { // during a race the menu only lies on top of it
     const g = this.game;
-    if (g.racing) { this.screen = this.screen === 'pause' ? 'race' : 'pause'; return this.draw(); }
+    if (g.racing) { if (this.screen === 'results') return; this.screen = this.screen === 'pause' ? 'race' : 'pause'; return this.draw(); }
     if (!g.room) this.go(this.screen === 'free' ? 'menu' : this.screen === 'menu' ? 'free' : 'menu');
   }
   /** Something changed in the game: show the screen that belongs to it. */
@@ -33,8 +34,17 @@ export class Ui {
     if (g.problem) { this.note = g.problem; g.problem = ''; this.screen = 'friends'; }
     else if (g.link && !g.room) this.screen = 'joining';
     else if (g.room?.phase === 'lobby') this.screen = 'lobby';
-    else if (g.racing) { if (this.round !== g.room.round || this.screen === 'lobby' || this.screen === 'joining') this.screen = 'race'; this.round = g.room.round; if (g.finished && this.screen === 'race') this.screen = 'results'; }
+    else if (g.racing) { if (this.round !== g.room.round || this.screen === 'lobby' || this.screen === 'joining') this.screen = 'race';
+      if (this.round !== g.room.round) { this.round = g.room.round; this.cheer = 0; this.podium = null; clearConfetti($('confetti')); }
+      if (g.finished && !this.cheer) this.celebrate(); }
     this.draw();
+  }
+
+  get place() { return this.game.standings().findIndex(x => x.me) + 1; }
+  /** Over the line: a big place, confetti for the first three, then the podium. */
+  celebrate() {
+    const round = this.round; this.cheer = 1; if (this.screen === 'pause') this.screen = 'race'; confetti($('confetti'), this.place);
+    setTimeout(() => { if (this.game.racing && this.round === round && this.cheer === 1) { this.cheer = 2; this.screen = 'results'; this.draw(); } }, 3600);
   }
 
   nameField() { return el('label', { className: 'field' }, 'Your name', el('input', { value: this.name, maxLength: 14, placeholder: 'Player', autocomplete: 'off', spellcheck: false, oninput: e => store.set('race-name', e.target.value) })); }
@@ -86,12 +96,22 @@ export class Ui {
   }
   results() {
     const g = this.game; this.table = el('ol', { className: 'players' });
-    this.fill(); const place = g.standings().findIndex(x => x.me) + 1;
-    return [el('h2', {}, place === 1 ? 'You won!' : `You finished ${nth(place)}`), this.table,
-      g.host ? button('Race again', () => g.start(), true) : el('p', { role: 'status' }, 'Waiting for the host to start the next race.'),
+    const { place } = this;
+    this.podium ??= el('div', { className: 'podium' }, ...[2, 1, 3].map(n => el('div', { className: `step p${n}` }, el('span', { className: 'who' }), el('div', {}, String(n)))));
+    this.fill();
+    return [el('h2', {}, place === 1 ? 'You won!' : `You finished ${nth(place)}`), this.podium,
+      g.host ? button('Race again', () => g.start(), true) : el('p', { role: 'status' }, 'Waiting for the host to start the next race.'), this.table,
       g.link && g.host ? button('Change settings', () => { g.set({ phase: 'lobby' }); g.free(); g.changed(); }) : null, button(g.link ? 'Leave room' : 'Back to menu', () => this.quit())].filter(Boolean);
   }
-  fill() { const list = this.game.standings(); this.table.replaceChildren(...list.map((x, i) => el('li', { className: x.me ? 'me' : '' }, el('b', {}, String(i + 1)), dot(x.entry), x.name, el('small', {}, x.time !== undefined ? clock(x.time) : 'racing')))); }
+  fill() {
+    const list = this.game.standings();
+    for (const n of [1, 2, 3]) { // a step rises when its car has finished
+      const step = this.podium.querySelector(`.p${n}`), x = list[n - 1], up = x?.time !== undefined, who = step.firstChild;
+      if (up && who.dataset.name !== x.name) { who.dataset.name = x.name; who.replaceChildren(dot(x.entry), x.name); }
+      step.classList.toggle('me', !!(up && x.me)); if (step.isConnected) step.classList.toggle('up', up);
+    }
+    this.table.replaceChildren(...list.map((x, i) => el('li', { className: x.me ? 'me' : '' }, el('b', {}, String(i + 1)), dot(x.entry), x.name, el('small', {}, x.time !== undefined ? clock(x.time) : 'racing'))));
+  }
 
   /** Words that change a few times a second. */
   tick() {
@@ -107,8 +127,8 @@ export class Ui {
   /** Every frame: the countdown and the names above the cars. */
   frame() {
     const g = this.game, big = $('big'), t = g.racing ? g.time : 9999;
-    const say = t < -3000 ? 'Get ready' : t < 0 ? String(Math.ceil(-t / 1000)) : t < 900 ? 'GO!' : '';
-    if (big.textContent !== say) big.textContent = say;
+    const say = t < -3000 ? 'Get ready' : t < 0 ? String(Math.ceil(-t / 1000)) : t < 900 ? 'GO!' : this.cheer === 1 ? (this.place === 1 ? 'You won!' : `${nth(this.place)} place`) : '';
+    if (big.textContent !== say) { big.textContent = say; big.className = this.cheer === 1 ? `medal m${this.place}` : ''; }
     const { camera } = this.ctx, v = new THREE.Vector3();
     this.tags.forEach((tag, i) => {
       const x = g.racing && g.link ? g.seats[i + 1] : null, p = x && !g.isBot(x) && x.car.root.visible ? g.room.players.find(q => q.id === g.room.grid.find(w => w.seat === x.seat).id) : null;
