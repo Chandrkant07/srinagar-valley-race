@@ -11,10 +11,16 @@ float sunTap(vec3 w){ vec3 p=sunPos(w); return mix(1., step(p.z-.0008,textureLod
 `;
 // Percentage-closer soft shadow: find how far away the blocker is, then blur by that distance.
 const SOFT_GLSL = /* glsl */`
-#if defined(TERRAIN) || defined(CAR)
+#ifdef LITE
+ #define FAR_SHADOW 45.
+ #define BLOCK 4
+ #define TAPS 6
+#elif defined(TERRAIN) || defined(CAR)
+ #define FAR_SHADOW 75.
  #define BLOCK 7
  #define TAPS 11
 #else
+ #define FAR_SHADOW 75.
  #define BLOCK 4
  #define TAPS 5
 #endif
@@ -182,7 +188,7 @@ vec4 press=vec4(.5,.5,.5,0.);
 normal=normalize((viewMatrix*vec4(wN,0.)).xyz);
 float sun=1.;
 #if defined(T_SHADOW) && !defined(PEAKS)
- sun=dist>75.?sunTap(vW+wN*.3):sunSoft(vW+wN*.2,ign(gl_FragCoord.xy));
+ sun=dist>FAR_SHADOW?sunTap(vW+wN*.3):sunSoft(vW+wN*.2,ign(gl_FragCoord.xy));
 #endif
 vec3 sunTint=vec3(sun);
 #if defined(T_SSS) && defined(TERRAIN)
@@ -215,13 +221,13 @@ const chunk = n => THREE.ShaderChunk[n];
 function patch(text, from, to) { if (!text.includes(from)) throw new Error(`three.js shader changed: "${from}" not found`); return text.replace(from, to); }
 
 /** Builds the material for one kind of surface with only the active techniques compiled in. */
-export function surfaceMaterial(kind, on, uniforms) {
+export function surfaceMaterial(kind, on, uniforms, lite = false) {
   const pbr = on.roughness || on.sky, active = Object.values(on).some(Boolean);
   const m = new THREE[pbr ? 'MeshStandardMaterial' : 'MeshLambertMaterial']({ vertexColors: true, flatShading: !(kind === 'terrain' && on.noise) });
   if (pbr) { m.roughness = 0.95; m.metalness = 0; }
   if (!active) return m;
   const flags = { T_NOISE: on.noise, T_NORMAL: on.normal, T_ROUGH: on.roughness, T_AO: on.ao, T_SKY: on.sky, T_SHADOW: on.shadows, T_SSS: on.sss, T_AIR: on.volumetric };
-  const names = [kind === 'wheel' ? 'CAR' : kind.toUpperCase(), kind === 'wheel' && 'WHEEL', ...Object.keys(flags).filter(k => flags[k])].filter(Boolean);
+  const names = [kind === 'wheel' ? 'CAR' : kind.toUpperCase(), kind === 'wheel' && 'WHEEL', lite && 'LITE', ...Object.keys(flags).filter(k => flags[k])].filter(Boolean);
   const head = names.map(n => `#define ${n}\n`).join('');
   m.customProgramCacheKey = () => names.join();
   m.onBeforeCompile = s => {

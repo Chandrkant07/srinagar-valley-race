@@ -35,7 +35,7 @@ export class Fx {
     this.dirty = false;
     const { ctx, on, u } = this, { world, cars, scene, renderer, light } = ctx;
     for (const k of KINDS) {
-      const old = ctx.materials[k], m = surfaceMaterial(k, on, u); ctx.materials[k] = m; old?.dispose();
+      const old = ctx.materials[k], m = surfaceMaterial(k, on, u, this.light); ctx.materials[k] = m; old?.dispose();
     }
     for (const c of world.chunks) { c.ground.material = ctx.materials.terrain; for (const m of [...c.trees, ...c.huts, c.poles]) m.material = ctx.materials.props; }
     world.peaks.material = ctx.materials.peaks;
@@ -59,6 +59,8 @@ export class Fx {
     this.usePost = !!(on.volumetric || on.motionblur || on.grade);
   }
 
+  /** Cheaper haze, motion blur and tree shadows, for a steady 60 fps. */
+  lite(on) { if (this.light === on) return; this.light = this.ctx.world.light = on; this.post.lite(on); this.dirty = true; }
   before(dt) { if (dt > 0) this.post.remember(this.ctx.camera, this.ctx.cars, dt); }
   update(dt) {
     if (this.dirty) this.apply();
@@ -76,7 +78,9 @@ export class Fx {
     const { ctx, on } = this, { renderer: r, scene, camera, cars, world } = ctx, lead = cars[0];
     scene.updateMatrixWorld(); camera.updateMatrixWorld();
     if (on.ao) this.contact.update(world, lead.car.root.position);
+    if (this.needSun && this.light) world.detail(false);
     if (this.needSun) this.sunMap.render(scene, lead.car.root.position, ctx.chase.look);
+    if (this.needSun && this.light) world.detail(true);
     if (on.lake) this.lake.render(camera, -lead.drive.z, world); else this.lake.mesh.visible = false;
     if (this.usePost) this.post.render(scene, camera, on, cars, lead.car.root.position.y);
     else { r.setRenderTarget(null); r.render(scene, camera); }

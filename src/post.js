@@ -19,14 +19,20 @@ export class Post {
     this.invVP = v(new THREE.Matrix4()); this.vp = new THREE.Matrix4(); this.prevVP = v(new THREE.Matrix4()); this.lastVP = null; this.shutter = v(1); this.frame = v(0);
     const pass = (fragmentShader, u, more = {}) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader, uniforms: u, depthTest: false, depthWrite: false, toneMapped: false, ...more });
 
-    this.mAir = pass(`${WORLD} ${SUN_GLSL} ${LAMP_GLSL} uniform float uFloor,uWarm; uniform vec3 uEye;
+    this.mAir = pass(`
+      #ifdef LITE
+       #define STEPS 9
+      #else
+       #define STEPS 16
+      #endif
+      ${WORLD} ${SUN_GLSL} ${LAMP_GLSL} uniform float uFloor,uWarm; uniform vec3 uEye;
       float thick(float y){ return exp(-max(y-uFloor,0.)/3.2)*.0085+exp(-max(y-uFloor,0.)/26.)*.0015; }
       void main(){
         float z=texture2D(tDepth,vUv).r; vec3 w=worldAt(vUv,z), d=w-uEye; float len=length(d); d/=len; if(z>=.99999) len=2600.;
         float mu=dot(d,uSunDir), ph=.06+.38*pow(max(mu,0.),5.)+.45*pow(max(mu,0.),40.);
-        float near=min(len,92.), dt=near/16., j=ign(gl_FragCoord.xy), T=1.; vec3 L=vec3(0.);
+        float near=min(len,92.), dt=near/float(STEPS), j=ign(gl_FragCoord.xy), T=1.; vec3 L=vec3(0.);
         vec3 sky=uAmb*.62;
-        for(int i=0;i<16;i++){
+        for(int i=0;i<STEPS;i++){
           vec3 p=uEye+d*(float(i)+j)*dt; float k=thick(p.y);
           vec3 s=sky+uSunCol*ph*sunTap(p)*1.25, beam=vec3(0.);
           for(int q=0;q<4;q++){ vec3 e=p-uLamp[q]; float a=dot(e,uLampDir[q]); if(a<0.||a>45.) continue; float r=lampOff(e,q,a)/(.13+a*.13); beam+=exp(-r*r*2.4)/(1.+a*.42); }
@@ -51,7 +57,13 @@ export class Post {
       vertexShader: 'uniform mat4 uPrev,uPrevVP; varying vec4 a,b; void main(){ a=projectionMatrix*modelViewMatrix*vec4(position,1.); b=uPrevVP*uPrev*vec4(position,1.); gl_Position=a; }',
       fragmentShader: 'uniform highp sampler2D tDepth; uniform float uId; uniform vec2 uPx; varying vec4 a,b; void main(){ if(gl_FragCoord.z>texture2D(tDepth,gl_FragCoord.xy*uPx).r+.0004) discard; gl_FragColor=vec4((a.xy/a.w-b.xy/b.w)*.5,uId,1.); }',
     });
-    this.mBlur = pass(`${WORLD} uniform sampler2D tScene,tVel; uniform mat4 uPrevVP; uniform float uShutter; uniform vec2 uRes;
+    this.mBlur = pass(`
+      #ifdef LITE
+       #define TAPS 5
+      #else
+       #define TAPS 9
+      #endif
+      ${WORLD} uniform sampler2D tScene,tVel; uniform mat4 uPrevVP; uniform float uShutter; uniform vec2 uRes;
       float ign(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }
       void main(){
         vec4 own=texture2D(tVel,vUv); vec2 v;
@@ -59,7 +71,7 @@ export class Post {
         v*=uShutter; float l=length(v*uRes); v*=min(1.,uRes.y*.085/max(l,1e-3));
         if(l<.6){ gl_FragColor=texture2D(tScene,vUv); return; }
         float j=ign(gl_FragCoord.xy), n=1e-3; vec3 c=texture2D(tScene,vUv).rgb*1e-3;
-        for(int i=0;i<9;i++){ vec2 q=vUv+v*((float(i)+j)/9.-.5); float m=texture2D(tVel,q).b;
+        for(int i=0;i<TAPS;i++){ vec2 q=vUv+v*((float(i)+j)/float(TAPS)-.5); float m=texture2D(tVel,q).b;
           float w=abs(m-own.b)<.2?1.:0.; c+=min(texture2D(tScene,q).rgb,vec3(12.))*w; n+=w; } // cars and road never smear into each other
         gl_FragColor=vec4(c/n,1.); }`, { tScene: v(null), tVel: v(this.vel.texture), tDepth: depth, uInvVP: this.invVP, uPrevVP: this.prevVP, uShutter: this.shutter, uRes: v(new THREE.Vector2()) });
 
@@ -72,7 +84,10 @@ export class Post {
     this.mOut = pass(`uniform sampler2D tScene,tBloom; uniform float uGrade,uFrame,uAspect; uniform vec2 uRes; varying vec2 vUv;
       float h(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
       void main(){
-        vec3 c=texture2D(tScene,vUv).rgb; if(uGrade>.5) c+=texture2D(tBloom,vUv).rgb*.065;
+        vec3 c=texture2D(tScene,vUv).rgb; vec2 o=1./uRes;
+        vec3 n=texture2D(tScene,vUv+vec2(0.,o.y)).rgb, s=texture2D(tScene,vUv-vec2(0.,o.y)).rgb, e=texture2D(tScene,vUv+vec2(o.x,0.)).rgb, w=texture2D(tScene,vUv-vec2(o.x,0.)).rgb;
+        c=clamp(c+(c*4.-n-s-e-w)*.28,min(c,min(min(n,s),min(e,w)))*.94,max(c,max(max(n,s),max(e,w)))*1.04); // crisper edges, without halos
+        if(uGrade>.5) c+=texture2D(tBloom,vUv).rgb*.065;
         gl_FragColor=vec4(max(c,0.),1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -82,18 +97,20 @@ export class Post {
           c=clamp(c,0.,1.); c=mix(c,c*c*(3.-2.*c),.38); // gentle S curve
           c=mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,1.08);
           vec2 q=(vUv-.5)*vec2(mix(1.,uAspect,.45),1.); c*=mix(vec3(.62,.64,.72),vec3(1.),1.-smoothstep(.38,1.02,length(q)));
-          c+=(h(gl_FragCoord.xy+fract(uFrame*.618)*911.)+h(gl_FragCoord.yx+fract(uFrame*.382)*577.)-1.)*.040*(1.-.55*l);
+          c+=(h(gl_FragCoord.xy+fract(uFrame*.618)*911.)+h(gl_FragCoord.yx+fract(uFrame*.382)*577.)-1.)*.018*(1.-.55*l);
           gl_FragColor.rgb=c; }
       }`, { tScene: v(null), tBloom: v(this.mips[0].texture), uGrade: v(0), uFrame: this.frame, uAspect: v(1), uRes: v(new THREE.Vector2()) }, { toneMapped: true });
   }
 
+  lite(on) { for (const m of [this.mAir, this.mBlur]) { m.defines = on ? { LITE: 1 } : {}; m.needsUpdate = true; } this.half = on ? 3 : 2; this.w = 0; }
   resize() {
     const s = this.r.getDrawingBufferSize(this.size); if (this.w === s.x && this.h === s.y) return;
     this.w = s.x; this.h = s.y;
     for (const t of [this.scene, this.a, this.b, this.vel]) t.setSize(s.x, s.y);
-    this.air.setSize(s.x >> 1, s.y >> 1);
+    const ax = Math.ceil(s.x / this.half), ay = Math.ceil(s.y / this.half); this.air.setSize(ax, ay);
+    const samples = s.x * s.y > 5e6 ? 0 : 2; if (this.scene.samples !== samples) { this.scene.samples = samples; this.scene.dispose(); } // 4K has no need for smoothed edges
     this.mips.forEach((m, i) => m.setSize(Math.max(2, s.x >> (i + 1)), Math.max(2, s.y >> (i + 1))));
-    this.mAirOut.uniforms.uPx.value.set(1 / (s.x >> 1), 1 / (s.y >> 1)); this.mVel.uniforms.uPx.value.set(1 / s.x, 1 / s.y);
+    this.mAirOut.uniforms.uPx.value.set(1 / ax, 1 / ay); this.mVel.uniforms.uPx.value.set(1 / s.x, 1 / s.y);
     this.mBlur.uniforms.uRes.value.copy(s); this.mOut.uniforms.uRes.value.copy(s); this.mOut.uniforms.uAspect.value = s.x / s.y;
   }
   /** Before the world moves: remember where the camera and the cars were. */

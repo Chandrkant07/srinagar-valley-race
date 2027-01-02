@@ -209,7 +209,7 @@ export class World {
       if (c.index !== i || c.close !== close) todo.push([Math.abs(i - now), c, i, close]);
     }
     for (const [, c, i, close] of todo.sort((a, b) => a[0] - b[0]).slice(0, budget)) { c.build(i, close); this.version++; }
-    for (const c of this.chunks) { const k = Math.abs(c.index - now); c.near = k <= 1 ? 'trees' : k <= 4 ? 'farTrees' : 'tinyTrees';
+    for (const c of this.chunks) { const k = Math.abs(c.index - now); c.near = k <= (this.light ? 0 : 1) ? 'trees' : k <= (this.light ? 2 : 4) ? 'farTrees' : 'tinyTrees';
       const order = c.index < now ? 9 : 0.1 + k * 0.1; // draw front to back, so hidden pixels are skipped
       for (const m of c.trees) m.renderOrder = order; for (const m of [...c.huts, c.poles]) m.renderOrder = order; c.ground.renderOrder = order + 0.05;
       if (k <= 3) c.ground.layers.enable(1); else c.ground.layers.disable(1); }

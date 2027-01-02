@@ -6,6 +6,7 @@ import { Fx } from './fx.js';
 import { Game } from './game/game.js';
 import { Gate } from './game/gate.js';
 import { Ui } from './game/ui.js';
+import { Picture } from './picture.js';
 import { Race } from './race.js';
 import { Sharpness } from './sharpness.js';
 import { Switches } from './switches.js';
@@ -35,10 +36,10 @@ world.update(car.root.position, Infinity);
 chase.update(0, drive, car);
 const fx = ctx.fx = new Fx(ctx);
 const switches = new Switches(ctx, techniques);
-// 30 fps unless the address says ?fps=60
-const FPS = parseInt(new URLSearchParams(location.search).get('fps')) === 60 ? 60 : 30;
-const sharpness = new Sharpness(renderer, FPS === 60 ? 14 : 27, () => { stale = true; });
 let stale = false; // a new size wipes the picture, so it waits until just before the next one is drawn
+const picture = ctx.picture = new Picture(() => { fx.lite(picture.now.lite); sharpness.follow(picture.plan); });
+const sharpness = new Sharpness(renderer, picture.plan, () => { stale = true; }, () => picture.rest());
+fx.lite(picture.now.lite);
 
 const DRIVE_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space']);
 let frozen = false;
@@ -69,7 +70,7 @@ addEventListener('pagehide', () => game.link?.send('bye'));
 addEventListener('pageshow', e => { if (e.persisted && game.link) location.reload(); }); // came back with the back button: the room has moved on
 
 function resize() {
-  stale = false;
+  stale = false; if (sharpness.fixed) sharpness.ratio = sharpness.fixed();
   const w = innerWidth, h = innerHeight;
   if (!w || !h) return;
   renderer.setPixelRatio(sharpness.ratio); renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
@@ -92,13 +93,13 @@ function tick(dt) {
 const draw = () => fx.render();
 
 const $ = id => document.getElementById(id);
-let last = 0, frames = 0, since = 0, told = 0;
+let last = 0, frames = 0, since = 0, told = 0, slow = 0;
 function frame(now) {
   // An even beat: skip screen refreshes until a full frame is due, then move time by whole frames only.
-  const due = (now - last) * FPS / 1000;
+  const FPS = picture.fps, due = (now - last) * FPS / 1000;
   if (due < 0.8) return;
   if (ui.screen === 'joining') { last = now; return; } // leave the whole machine to the connection
-  const steps = Math.min(4, Math.max(1, Math.round(due)));
+  const steps = Math.min(FPS * 2 / 15, Math.max(1, Math.round(due)));
   last = Math.abs(due - steps) < 0.3 ? last + steps * 1000 / FPS : now;
   if (stale) resize();
   tick(frozen || (ui.screen === 'pause' && !game.link) ? 0 : steps / FPS);
@@ -107,7 +108,9 @@ function frame(now) {
   frames++;
   if (now - told > 200) { told = now; ui.tick(); }
   if (now - since > 500) {
-    $('fps').textContent = `${Math.round(frames * 1000 / (now - since))} fps`; frames = 0; since = now;
+    const fps = Math.round(frames * 1000 / (now - since)); $('fps').textContent = `${fps} fps`;
+    slow = FPS === 60 && fps < 45 ? slow + 1 : 0; if (slow >= 8) { slow = 0; picture.rest(); } // also covers browsers that hide GPU time
+    frames = 0; since = now;
     $('speed').textContent = Math.round(Math.abs(drive.speed) * 3.6);
     if (!game.racing) $('place').textContent = `Position ${race.place} of ${cars.length}`;
     $('mode').textContent = frozen ? 'frozen' : drive.auto ? 'self-driving' : '';
@@ -119,7 +122,7 @@ renderer.setAnimationLoop(frame);
 
 // For checks and captures: jump the scene forward without waiting.
 window.rally = {
-  ctx, switches, sharpness, game, ui,
+  ctx, switches, sharpness, picture, game, ui,
   freeze: v => { frozen = v; },
   advance(seconds) { for (let t = 0; t < seconds; t += 1 / 60) tick(1 / 60); tick(0); world.update(car.root.position, Infinity); resize(); draw(); },
 };

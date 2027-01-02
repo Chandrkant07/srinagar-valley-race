@@ -4,6 +4,7 @@ import { CODE_LENGTH, cleanCode, newCode } from '../net/link.js';
 import { clearConfetti, confetti } from './confetti.js';
 import { LENGTHS, LEVELS } from './game.js';
 import { TrackMap } from './map.js';
+import { PICTURES } from '../picture.js';
 
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(k => k !== null && k !== undefined)); return e; };
@@ -57,12 +58,16 @@ export class Ui {
     return [this.choice('Distance', Object.entries(LENGTHS).map(([k, v]) => [+k, v]), from.length, length => pick({ length }), locked),
       this.choice('Computer cars', Object.keys(LEVELS).map(k => [k, k[0].toUpperCase() + k.slice(1)]), from.level, level => pick({ level }), locked)];
   }
+  picture() {
+    const { picture } = this.ctx;
+    return [this.choice('Picture', Object.entries(PICTURES).map(([id, p]) => [id, p.label]), picture.id, id => { picture.set(id); this.draw(); }), el('p', { className: 'small' }, picture.now.note)];
+  }
   draw() {
     const g = this.game, card = $('card'), s = this.screen, had = document.activeElement, keep = card.contains(had) && had.tagName === 'INPUT';
     if (keep && this.drawn === s && s !== 'friends') return; // never pull a field away from someone typing
     this.drawn = s; document.body.dataset.screen = s;
     const views = {
-      menu: () => [el('h2', {}, 'Srinagar Valley Race'), this.nameField(), button('Race the computer', () => this.go('solo'), true), button('Race with friends', () => this.go('friends'), true), button('Free drive', () => this.go('free'))],
+      menu: () => [el('h2', {}, 'Srinagar Valley Race'), this.nameField(), button('Race the computer', () => this.go('solo'), true), button('Race with friends', () => this.go('friends'), true), button('Free drive', () => this.go('free')), ...this.picture()],
       solo: () => [el('h2', {}, 'Race the computer'), el('p', {}, 'You against three computer cars.'), ...this.settings(this.set, c => { Object.assign(this.set, c); this.draw(); }), button('Start race', () => g.solo(this.name, this.set), true), button('Back', () => this.go('menu'))],
       friends: () => this.friends(),
       joining: () => [el('h2', {}, `Joining ${g.link?.code ?? ''}`), el('p', { role: 'status' }, 'Looking for the room…'), button('Cancel', () => { this.screen = 'friends'; g.leave(); })],
@@ -93,7 +98,7 @@ export class Ui {
   quit() { this.screen = 'menu'; this.game.leave(); history.replaceState(null, '', location.pathname); this.code = ''; }
   pause() {
     const g = this.game;
-    return [el('h2', {}, g.link ? 'Race menu' : 'Paused'), g.link ? el('p', {}, 'The race goes on while this is open.') : null, button('Continue', () => this.toggle(), true), g.host ? button('Restart race', () => g.start()) : null, button(g.link ? 'Leave room' : 'Quit race', () => this.quit())].filter(Boolean);
+    return [el('h2', {}, g.link ? 'Race menu' : 'Paused'), g.link ? el('p', {}, 'The race goes on while this is open.') : null, button('Continue', () => this.toggle(), true), g.host ? button('Restart race', () => g.start()) : null, ...this.picture(), button(g.link ? 'Leave room' : 'Quit race', () => this.quit())].filter(Boolean);
   }
   results() {
     const g = this.game; this.table = el('ol', { className: 'players' });

@@ -40,6 +40,8 @@ Open the link on a computer or a phone. There is nothing to install.
 | H | Hide or show the panels |
 | 1 to 9, 0, - and = | Switch the 12 techniques on and off |
 
+**Picture** in the menu has three settings. **Smooth** aims for 60 frames per second and adjusts its sharpness; when a computer cannot manage that it settles on an even 30. **Sharp** is 30 frames with full detail. **4K** always draws 3840 x 2160 and needs a strong graphics card.
+
 Phones and tablets get buttons on the screen for steering, going and braking.
 
 **Tips**
@@ -66,9 +68,9 @@ Then open http://localhost:5360. There is no build step.
 
 ## Address options
 
-- `?res=1.5` fixes the render resolution. Without it, the scene lowers resolution when the graphics chip is busy.
+- `?res=1.5` fixes the render resolution, for example when recording.
+- `?fps=30` or `?fps=60` overrides the frame rate.
 - `?room=CODE` opens the join screen for a room.
-- `?fps=60` runs at 60 frames per second instead of 30.
 
 ## Techniques
 
