@@ -7,19 +7,48 @@ const ease = (rate, dt) => 1 - Math.exp(-rate * dt);
 
 export class Drive {
   /** With `follow` set (another Drive) this car drives itself and stays `gap` metres ahead of it. */
-  constructor(car) { this.car = car; this.follow = null; this.gap = 0; this.lane = 0; this.keys = new Set(); this.left = 0; this.idle = Infinity; this.reset(0); }
+  constructor(car) { this.car = car; this.follow = null; this.gap = 0; this.lane = 0; this.keys = new Set(); this.left = 0; this.idle = Infinity; this.plain(); this.reset(0); }
+  /**
+   * manual: never drives itself. held: waits on the grid. skill {grip, top}: how hard it drives itself.
+   * remote: driven on another computer; holds the last news from there.
+   */
+  plain() { this.manual = this.held = false; this.skill = this.remote = this.follow = null; this.keys.clear(); this.idle = Infinity; }
 
   reset(s, side = 0) {
     Object.assign(this, { x: roadX(s) + side / roadCos(s), z: -s, yaw: roadYaw(s), vx: 0, vz: 0, yawRate: 0, spin: 0, steer: 0, roll: 0, pitch: 0, speed: 0, slide: 0 });
     this.pose();
   }
-  get auto() { return this.idle > 4; }
+  get auto() { return !this.manual && this.idle > 4; }
 
   /** Fixed steps, so the same time always gives the same picture. */
   update(dt) {
+    if (this.remote) return this.track(dt);
+    if (this.held) return this.pose();
     this.idle = this.keys.size ? 0 : this.idle + dt;
     this.left += dt;
     while (this.left >= STEP) { this.step(STEP); this.left -= STEP; }
+    this.pose();
+  }
+
+  /** Where this car is, in road terms, for the other computers. */
+  report() {
+    const s = -this.z, a = roadYaw(s), fx = -Math.sin(a), fz = -Math.cos(a);
+    return [s, offset(this.x, this.z), wrap(this.yaw - a), this.vx * fx + this.vz * fz, this.vx * -fz + this.vz * fx, this.speed, this.slide, this.steer];
+  }
+  /** Follow the last report: carry it on along the road for the time it took to arrive, then close the gap smoothly. */
+  track(dt) {
+    const { now, t, data: [s, d, turn, along, across, speed, slide, steer] } = this.remote, age = clamp((now() - t) / 1000, 0, 0.7);
+    const aim = s + along * age * roadCos(s), side = clamp(d + across * Math.min(age, 0.25), -LIMIT, LIMIT);
+    let at = -this.z + along * roadCos(-this.z) * dt, off = offset(this.x, this.z), k = ease(9, dt);
+    if (Math.abs(aim - at) > 14) { at = aim; off = side; k = 1; }
+    at += (aim - at) * k; off += (side - off) * k;
+    const a = roadYaw(at), want = a + turn, fx = -Math.sin(a), fz = -Math.cos(a);
+    this.x = roadX(at) + off / roadCos(at); this.z = -at;
+    const spun = wrap(want - this.yaw) * k; this.yaw = wrap(this.yaw + spun);
+    this.vx = fx * along - fz * across; this.vz = fz * along + fx * across;
+    this.roll += (clamp(-spun / dt * speed * 0.011, -0.09, 0.09) - this.roll) * ease(6, dt);
+    this.pitch += (clamp((speed - this.speed) / dt * 0.002, -0.06, 0.05) - this.pitch) * ease(6, dt);
+    this.speed = speed; this.slide = slide; this.steer += (steer - this.steer) * k; this.spin -= speed / WHEEL_R * dt;
     this.pose();
   }
 
@@ -35,7 +64,7 @@ export class Drive {
       const alpha = wrap(Math.atan2(-dx, -dz) - this.yaw);
       turn = 2 * Math.max(vf, 3) * Math.sin(alpha) / Math.hypot(dx, dz);
       let worst = 0; for (let k = 0; k < 6; k++) worst = Math.max(worst, Math.abs(curvature(s + k * 8)));
-      let pace = Math.min(23, Math.sqrt(4.4 / Math.max(worst, 1e-4)));
+      let pace = Math.min(this.skill?.top ?? 23, Math.sqrt((this.skill?.grip ?? 4.4) / Math.max(worst, 1e-4)));
       if (this.follow) {
         const behind = this.gap - (this.follow.z - this.z);
         // you self-drive: hold formation. You steer: race at their own speed, so you can win.

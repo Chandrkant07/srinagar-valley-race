@@ -25,22 +25,27 @@ export class Race {
     for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) this.part(all[i], all[j]);
   }
 
-  part(a, b) { // two boxes, 4.3 m by 1.95 m, in road directions
-    const dx = b.x - a.x, dz = b.z - a.z; if (Math.abs(dz) > 5) return;
-    const yaw = roadYaw(-(a.z + b.z) / 2), fx = -Math.sin(yaw), fz = -Math.cos(yaw), along = dx * fx + dz * fz, across = -dx * fz + dz * fx;
-    const la = 4.3 - Math.abs(along), lc = 1.95 - Math.abs(across); if (la <= 0 || lc <= 0) return;
-    if (lc < la) { // side by side: lean apart
-      const n = (across < 0 ? -1 : 1) * lc / 2;
-      for (const [c, k] of [[a, -n], [b, n]]) {
-        c.x += -fz * k; c.z += fx * k;
-        const out = -c.vx * fz + c.vz * fx; if (out * k < 0) { c.vx += fz * out; c.vz -= fx * out; }
-        const d = clamp(offset(c.x, c.z), -3.15, 3.15); c.x = roadX(-c.z) + d / roadCos(-c.z);
-      }
-    } else { // nose to tail: the one behind takes the speed of the one ahead
-      const [rear, front] = along > 0 ? [a, b] : [b, a], vr = rear.vx * fx + rear.vz * fz, vf = front.vx * fx + front.vz * fz;
-      rear.x -= fx * la * 0.5; rear.z -= fz * la * 0.5;
-      if (vr > vf) { rear.vx -= fx * (vr - vf); rear.vz -= fz * (vr - vf); }
+  part(a, b) { part(a, b); }
+}
+
+/** Stops two cars driving through each other. A car driven on another computer is only moved there. */
+export function part(a, b) { // two boxes, 4.3 m by 1.95 m, in road directions
+  const dx = b.x - a.x, dz = b.z - a.z; if (Math.abs(dz) > 5) return;
+  const yaw = roadYaw(-(a.z + b.z) / 2), fx = -Math.sin(yaw), fz = -Math.cos(yaw), along = dx * fx + dz * fz, across = -dx * fz + dz * fx;
+  const la = 4.3 - Math.abs(along), lc = 1.95 - Math.abs(across); if (la <= 0 || lc <= 0) return;
+  if (lc < la) { // side by side: lean apart
+    const n = (across < 0 ? -1 : 1) * lc / 2;
+    for (const [c, k] of [[a, -n], [b, n]]) {
+      if (c.remote) continue;
+      c.x += -fz * k; c.z += fx * k;
+      const out = -c.vx * fz + c.vz * fx; if (out * k < 0) { c.vx += fz * out; c.vz -= fx * out; }
+      const d = clamp(offset(c.x, c.z), -3.15, 3.15); c.x = roadX(-c.z) + d / roadCos(-c.z);
     }
-    a.pose(); b.pose();
+  } else { // nose to tail: the one behind takes the speed of the one ahead
+    const [rear, front] = along > 0 ? [a, b] : [b, a], vr = rear.vx * fx + rear.vz * fz, vf = front.vx * fx + front.vz * fz;
+    if (rear.remote) return;
+    rear.x -= fx * la * 0.5; rear.z -= fz * la * 0.5;
+    if (vr > vf) { rear.vx -= fx * (vr - vf); rear.vz -= fz * (vr - vf); }
   }
+  a.pose(); b.pose();
 }

@@ -2,43 +2,108 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Four 4x4s race through a snowy Kashmir valley at sunset. Built with three.js, with 12 rendering techniques you can switch on and off.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Race a 4x4 through a snowy Kashmir valley at sunset, against the computer or with friends using a room code.">
 <title>Srinagar Valley Race</title>
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#86b2d8;font:14px/1.4 "Segoe UI",system-ui,sans-serif;color:#13202e}
   canvas{display:block}
-  #panel{position:fixed;top:16px;right:16px;width:236px;background:#f7fafcf0;border-radius:8px;padding:12px 14px}
-  #panel header{display:flex;justify-content:space-between;align-items:center}
-  h1{font-size:14px;font-weight:600;margin:0}
-  #all{font:inherit;font-size:12px;border:1px solid #9fb0c0;background:none;color:inherit;border-radius:5px;padding:2px 8px;cursor:pointer}
-  #list{margin:8px 0 0}
-  #list p{margin:0;color:#4a5c6e}
+  [hidden]{display:none!important}
+  button,input{font:inherit;color:inherit}
+  #panel{position:fixed;top:16px;right:16px;width:236px;max-height:calc(100% - 32px);box-sizing:border-box;overflow:auto;background:#f7fafcf0;border-radius:8px;padding:12px 14px}
+  #panel summary{font-weight:600;cursor:pointer}
+  #all{font-size:12px;border:1px solid #9fb0c0;background:none;border-radius:5px;padding:2px 8px;margin-top:8px;cursor:pointer}
+  #list{margin:6px 0 0}
   #list label{display:flex;align-items:center;gap:8px;padding:4px 0;cursor:pointer}
   #list input{width:16px;height:16px;margin:0;accent-color:#b32d1c}
   #list kbd{margin-left:auto;font:12px ui-monospace,Consolas,monospace;color:#5b6d7f}
   #hud{position:fixed;left:18px;bottom:14px;font-variant-numeric:tabular-nums;background:#f7fafcf0;border-radius:8px;padding:8px 12px}
   #speed{font-size:22px;font-weight:600}
-  #place{font-weight:600}
-  #help{color:#4a5c6e;font-size:12px}
-  body.clean #panel,body.clean #hud{display:none}
+  #place,#clock{font-weight:600}
+  #clock{margin-left:10px}
+  #left,#help{color:#4a5c6e}
+  #help{font-size:12px}
+  #top{position:fixed;top:16px;left:18px;display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+  #menuBtn,#card button{background:#fff;border:1px solid #9fb0c0;border-radius:7px;padding:9px 14px;cursor:pointer}
+  #standings{list-style:none;margin:0;padding:8px 12px;min-width:190px;background:#f7fafcf0;border-radius:8px;font-variant-numeric:tabular-nums}
+  #standings li,.players li{display:flex;align-items:center;gap:8px;padding:2px 0}
+  li.me{font-weight:600}
+  li i{width:12px;height:12px;border-radius:3px;flex:none}
+  li b{width:1ch}
+  li small{margin-left:auto;padding-left:10px;font-size:12px;font-weight:400;color:#4a5c6e}
+  #card{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(340px,calc(100% - 32px));max-height:calc(100% - 24px);box-sizing:border-box;overflow:auto;background:#f7fafcfa;border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:10px}
+  #card>*{flex:none}
+  #card h2{font-size:21px;margin:0}
+  #card p{margin:0;color:#4a5c6e}
+  #card button:hover{border-color:#5b6d7f}
+  #card button.main{background:#b32d1c;border-color:#b32d1c;color:#fff;font-weight:600}
+  #card button.main:hover{background:#98230f}
+  #card .bad{color:#98230f}
+  .field{display:flex;flex-direction:column;gap:4px;font-size:13px;color:#4a5c6e}
+  .field input{font-size:16px;color:#13202e;background:#fff;border:1px solid #9fb0c0;border-radius:7px;padding:8px 10px;min-width:0}
+  .join{display:flex;gap:8px}
+  .code{flex:1;text-transform:uppercase}
+  .code,.bigcode{font-family:ui-monospace,Consolas,monospace;letter-spacing:.12em}
+  .bigcode{font-size:34px;font-weight:600;line-height:1.1;user-select:all}
+  .players{list-style:none;margin:0;padding:0}
+  fieldset{border:0;margin:0;padding:0;min-width:0}
+  legend{font-size:13px;color:#4a5c6e;padding:0 0 4px}
+  .row{display:flex;gap:6px}
+  #card .row button{flex:1;padding:7px 4px}
+  #card .row button[aria-pressed=true]{background:#13202e;border-color:#13202e;color:#fff}
+  #card fieldset:disabled button{cursor:default;opacity:.65}
+  #big{position:fixed;left:0;right:0;top:20%;text-align:center;font-size:min(96px,20vw);font-weight:700;line-height:1;color:#fff;text-shadow:0 3px 18px #13202ecc;pointer-events:none}
+  #tags span{position:fixed;left:0;top:0;padding:2px 8px;border-radius:5px;background:#13202ecc;color:#fff;font-size:13px;white-space:nowrap;pointer-events:none}
+  #touch{display:none}
+  body.clean #panel,body.clean #hud,body.clean #top,body.clean #tags,body.clean #touch{display:none}
   :focus-visible{outline:2px solid #b32d1c;outline-offset:2px}
-  @media(max-width:560px){#panel{width:170px;top:8px;right:8px}#help{display:none}}
+  @media(pointer:coarse){
+    #help{display:none}
+    #hud{left:50%;bottom:auto;top:8px;transform:translateX(-50%);padding:5px 10px;font-size:13px;white-space:nowrap}
+    #fps{display:none}
+    body:not([data-screen=race]):not([data-screen=free]) #hud,body:not([data-screen=race]) #standings{display:none}
+    #top{top:8px;left:8px}
+    #standings{min-width:0;padding:5px 9px;font-size:12px}
+    #panel{top:8px;right:8px;width:auto;max-width:200px;padding:9px 12px}
+    body:not([data-screen=free]):not([data-screen=menu]) #panel{display:none}
+    body[data-screen=race] #touch,body[data-screen=free] #touch{display:block}
+    #touch button{position:fixed;bottom:22px;width:76px;height:76px;border:0;border-radius:50%;background:#f7fafcb8;font-size:15px;font-weight:600;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+    #touch button.down{background:#fff}
+    #touch button:nth-child(1){left:18px}#touch button:nth-child(2){left:108px}
+    #touch button:nth-child(3){right:108px}#touch button:nth-child(4){right:18px;height:96px}
+    html,body{overscroll-behavior:none;touch-action:manipulation}
+  }
+  @media(pointer:coarse) and (orientation:portrait){#top{top:78px}}
+  @media(max-width:700px) and (pointer:fine){#help{display:none}body:not([data-screen=free]) #panel{display:none}}
 </style>
 <script type="importmap">
 {"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}
 </script>
 </head>
 <body>
-<section id="panel" aria-label="Techniques">
-  <header><h1>Techniques</h1><button id="all" type="button" hidden>All off</button></header>
+<div id="top">
+  <button id="menuBtn" type="button" hidden>Menu</button>
+  <ol id="standings" aria-label="Standings" hidden></ol>
+</div>
+<details id="panel">
+  <summary>Techniques</summary>
   <div id="list"></div>
-</section>
+  <button id="all" type="button">All off</button>
+</details>
 <div id="hud">
   <div><span id="speed">0</span> km/h <span id="mode"></span> <span id="fps"></span></div>
-  <div id="place"></div>
-  <div id="help">Arrows or WASD drive, Space handbrake, R reset, P freeze, H hide</div>
+  <div><span id="place"></span><span id="board" hidden><span id="clock"></span> <span id="left"></span></span></div>
+  <div id="help">Arrows or WASD drive, Space handbrake, R back on the road, Esc menu, P freeze, H hide</div>
 </div>
+<div id="big" aria-live="assertive"></div>
+<div id="tags"></div>
+<div id="touch">
+  <button type="button" data-key="ArrowLeft" aria-label="Steer left">&#9664;</button>
+  <button type="button" data-key="ArrowRight" aria-label="Steer right">&#9654;</button>
+  <button type="button" data-key="ArrowDown">Brake</button>
+  <button type="button" data-key="ArrowUp">Go</button>
+</div>
+<main id="card" hidden></main>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>

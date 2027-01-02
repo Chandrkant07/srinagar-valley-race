@@ -150,11 +150,13 @@ function wheelGeometry() {
   return k.build();
 }
 let wheel;
+const bodies = new Map();
+const bodyOf = e => { if (!bodies.has(e)) bodies.set(e, bodyGeometry(e)); return bodies.get(e); };
 
 export class Car {
   constructor(scene, entry) {
     this.root = new THREE.Group(); this.root.name = 'car'; this.root.rotation.order = 'YXZ'; this.entry = entry;
-    this.body = new THREE.Mesh(bodyGeometry(entry)); this.body.name = 'car body';
+    this.body = new THREE.Mesh(bodyOf(entry)); this.body.name = 'car body';
     this.root.add(this.body); wheel ??= wheelGeometry();
     this.wheels = [[-TRACK, -AXLE], [TRACK, -AXLE], [-TRACK, AXLE], [TRACK, AXLE]].map(([x, z]) => {
       const hub = new THREE.Group(), mesh = new THREE.Mesh(wheel);
@@ -165,4 +167,6 @@ export class Car {
     for (const m of this.meshes) { m.layers.enable(1); m.layers.enable(2); m.userData.prev = new THREE.Matrix4(); } // 1 casts sun shadow, 2 has its own motion
     scene.add(this.root);
   }
+  /** Repaint as another entry. */
+  wear(entry) { this.entry = entry; this.body.geometry = bodyOf(entry); }
 }

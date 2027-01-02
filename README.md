@@ -20,11 +20,11 @@ All pictures are taken from the running game.
 
 ## How to play
 
-1. Open the link on a computer with a keyboard. There is nothing to install.
-2. You are the red jeep, number 47. The race starts at once, and your jeep drives itself until you press a driving key.
-3. Hold **W** or **Up** to speed up, and steer with **A** and **D** or **Left** and **Right**.
-4. Overtake Green 12, Blue 08 and Yellow 23. Your place shows at the bottom left, for example "Position 4 of 4".
-5. Reach position 1 and stay there. The road never ends, so there is no finish line.
+Open the link on a computer or a phone. There is nothing to install.
+
+- **Race the computer:** pick a distance (1, 2 or 4 km) and how good the three computer cars are, then start. You start at the back of the grid.
+- **Race with friends:** up to four players. One player picks **Create a room** and sends the link or the 6-letter code. The others open the link, or type the code under **Race with friends**. The host starts the race. Empty seats can be filled with computer cars.
+- **Free drive:** the endless road, with no finish line.
 
 | Key | What it does |
 | --- | --- |
@@ -32,18 +32,25 @@ All pictures are taken from the running game.
 | S or Down | Brake, then reverse |
 | A / D or Left / Right | Steer |
 | Space | Handbrake, to slide |
-| R | Restart the race from where you are |
-| P | Freeze or unfreeze the picture |
+| R | Back to the middle of the road, at a standstill |
+| Esc | Menu |
+| P | Freeze or unfreeze the picture (not in a race with friends) |
 | H | Hide or show the panels |
 | 1 to 9, 0, - and = | Switch the 12 techniques on and off |
 
+Phones and tablets get buttons on the screen for steering, going and braking.
+
 **Tips**
 
-- Let go of the keys for 4 seconds and the jeep drives itself again.
 - Snow banks slow you down, so stay on the road.
 - Hitting the jeep in front drops you to its speed. Move to the free side before you pass.
 - If it feels slow, close other heavy programs, or switch off a few techniques in the panel.
-- There are no touch controls. On a phone you can only watch the jeeps race.
+
+## How racing with friends works
+
+There is no game server. Players' browsers connect straight to each other (WebRTC). They find each other through two free public MQTT relays, which also carry the race when a network blocks direct connections. What goes through the relays is encrypted with a key made from the room code. Players in a room can see each other's IP address, as with any direct connection. If the host leaves, another player takes over.
+
+The public relays come with no promise of service. The code is in `src/net`; to use your own relay, change `RELAYS` in `src/net/link.js`. Add `?relay` to the address to test without direct connections.
 
 ## Run it on your computer
 
@@ -58,6 +65,7 @@ Then open http://localhost:5360. There is no build step.
 ## Address options
 
 - `?res=1.5` fixes the render resolution. Without it, the scene lowers resolution when the graphics chip is busy.
+- `?room=CODE` opens the join screen for a room.
 - `?fps=60` runs at 60 frames per second instead of 30.
 
 ## Techniques

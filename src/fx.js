@@ -39,6 +39,7 @@ export class Fx {
     }
     for (const c of world.chunks) { c.ground.material = ctx.materials.terrain; for (const m of [...c.trees, ...c.huts, c.poles]) m.material = ctx.materials.props; }
     world.peaks.material = ctx.materials.peaks;
+    for (const g of ctx.gates) g.mesh.material = ctx.materials.props;
     for (const { car } of cars) car.meshes.forEach((m, i) => { m.material = ctx.materials[i ? 'wheel' : 'car']; });
 
     if (shape.noise !== !!on.noise || shape.lake !== !!on.lake) { shape.noise = !!on.noise; shape.lake = !!on.lake; world.reshape(cars[0].car.root.position); }

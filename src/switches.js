@@ -1,17 +1,21 @@
 const KEY = 'snow-rally-techniques';
 const KEYS = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Digit5: 4, Digit6: 5, Digit7: 6, Digit8: 7, Digit9: 8, Digit0: 9, Minus: 10, Equal: 11 };
 
-/** Owns the technique switches: on/off state, the panel, keys and saved choices. Everything is on at the first visit. */
+// A phone starts without the heaviest ones.
+const HEAVY = matchMedia('(pointer:coarse)').matches ? ['lake', 'volumetric', 'motionblur', 'ao'] : [];
+
+/** Owns the technique switches: on/off state, the panel, keys and saved choices. Everything is on at the first visit, except on phones. */
 export class Switches {
   constructor(ctx, list) {
     this.ctx = ctx; this.items = []; this.root = document.getElementById('list'); this.all = document.getElementById('all');
     this.all.onclick = () => { const on = !this.items.some(i => i.on); for (const i of this.items) this.set(i.tech.id, on); this.all.blur(); };
     addEventListener('keydown', e => {
+      if (e.target.closest?.('input:not([type=checkbox])')) return;
       const item = this.items[KEYS[e.code]];
       if (item && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) this.set(item.tech.id, !item.on);
     });
     let saved = null; try { saved = JSON.parse(localStorage.getItem(KEY)); } catch { /* first visit */ }
-    for (const t of list) this.add(t, Array.isArray(saved) ? saved.includes(t.id) : true);
+    for (const t of list) this.add(t, Array.isArray(saved) ? saved.includes(t.id) : !HEAVY.includes(t.id));
   }
   add(tech, on) {
     const label = document.createElement('label'), box = document.createElement('input'), k = document.createElement('kbd');
