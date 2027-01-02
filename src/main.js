@@ -96,6 +96,7 @@ function frame(now) {
   // An even beat: skip screen refreshes until a full frame is due, then move time by whole frames only.
   const due = (now - last) * FPS / 1000;
   if (due < 0.8) return;
+  if (ui.screen === 'joining') { last = now; return; } // leave the whole machine to the connection
   const steps = Math.min(4, Math.max(1, Math.round(due)));
   last = Math.abs(due - steps) < 0.3 ? last + steps * 1000 / FPS : now;
   if (stale) resize();

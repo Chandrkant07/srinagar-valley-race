@@ -45,7 +45,7 @@ export class Game {
     this.ctx.cars.forEach(({ car, drive }, i) => { drive.plain(); drive.lane = 0; car.wear(ENTRIES[i]); car.root.visible = true; });
     this.ctx.gates.forEach(g => g.put(null)); this.ctx.race.start(0); this.jump();
   }
-  leave() { this.link?.close(); this.link = null; this.room = null; this.me = 'me'; clearTimeout(this.search); this.free(); this.changed(); }
+  leave() { this.link?.close(); this.link = null; this.room = null; this.me = 'me'; this.free(); this.changed(); }
   fresh(name, set) { return { term: 0, rev: 0, round: 0, startAt: 0, host: this.me, phase: 'lobby', bots: true, level: 'medium', length: 2000, grid: [], players: [{ id: this.me, name: tidy(name), seat: 0 }], ...set }; }
   solo(name, set) { this.link?.close(); this.link = null; this.me = 'me'; this.room = this.fresh(name, set); this.start(); }
   connect(code, name) {
@@ -55,8 +55,7 @@ export class Game {
   }
   create(code, name) { this.connect(code, name); this.room = this.fresh(name); this.changed(); }
   join(code, name) {
-    this.connect(code, name); clearTimeout(this.search); this.changed();
-    this.search = setTimeout(() => { if (!this.room) this.fail(this.link?.online ? 'No room with this code. Check the code, and that your friend still has the game open.' : 'Could not connect. Check your internet and try again.'); }, 14000);
+    this.connect(code, name); this.looked = 0; this.changed();
   }
   fail(text) { this.leave(); this.problem = text; this.changed(); }
 
@@ -96,7 +95,7 @@ export class Game {
       const next = readRoom(m.room); if (!next || next.host !== m.f) return;
       if (r && (next.term < r.term || (next.term === r.term && (next.host !== r.host || next.rev <= r.rev)))) return;
       if (!r && !next.players.some(p => p.id === this.me)) return; // wait until the host has given us a seat
-      const fresh = !r, again = !fresh && next.round !== r.round, was = r?.phase; this.room = next; clearTimeout(this.search);
+      const fresh = !r, again = !fresh && next.round !== r.round, was = r?.phase; this.room = next;
       if (fresh || next.host !== r.host) { this.link.best = Infinity; this.link.ping(next.host); }
       if (next.phase === 'race' && (fresh || again || was !== 'race')) this.grid(); else if (next.phase === 'lobby' && this.racing) this.free();
       this.changed();
@@ -123,7 +122,10 @@ export class Game {
   beat() {
     const { link, room: r } = this; if (!link) return;
     if (!this.host) link.send('hi', { name: this.name }); else this.tell();
-    if (!r) return;
+    if (!r) { // still looking. Counted in beats, not by the clock, so a busy phone gets its full time
+      if (++this.looked > 20) this.fail(link.online ? 'No room with this code. Check the code, and that your friend still has the game open.' : 'Could not connect. Check your internet and try again.');
+      return;
+    }
     const others = r.players.filter(p => p.id !== this.me);
     link.mesh(others.map(p => p.id));
     if (!this.host) { link.ping(r.host); for (const p of others) link.peer(p.id); if (link.age(r.host) > GONE) this.drop(r.host); }
