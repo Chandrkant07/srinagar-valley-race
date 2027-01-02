@@ -8,7 +8,7 @@ import { PICTURES } from '../picture.js';
 
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(k => k !== null && k !== undefined)); return e; };
-const button = (label, onclick, main) => el('button', { type: 'button', className: main ? 'main' : '', onclick }, label);
+const button = (label, onclick, main) => el('button', { type: 'button', className: main === true ? 'main' : main || '', onclick }, label);
 export const clock = ms => `${Math.floor(ms / 60000)}:${(ms % 60000 / 1000).toFixed(2).padStart(5, '0')}`;
 const nth = n => `${n}${['st', 'nd', 'rd'][n - 1] || 'th'}`;
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* storage blocked */ } } };
@@ -67,7 +67,7 @@ export class Ui {
     if (keep && this.drawn === s && s !== 'friends') return; // never pull a field away from someone typing
     this.drawn = s; document.body.dataset.screen = s;
     const views = {
-      menu: () => [el('h2', {}, 'Srinagar Valley Race'), this.nameField(), button('Race the computer', () => this.go('solo'), true), button('Race with friends', () => this.go('friends'), true), button('Free drive', () => this.go('free')), ...this.picture()],
+      menu: () => [el('h1', {}, 'Srinagar Valley Race'), this.nameField(), el('div', { className: 'actions' }, button('Race the computer', () => this.go('solo'), true), button('Race with friends', () => this.go('friends'), 'alt'), button('Free drive', () => this.go('free'))), ...this.picture()],
       solo: () => [el('h2', {}, 'Race the computer'), el('p', {}, 'You against three computer cars.'), ...this.settings(this.set, c => { Object.assign(this.set, c); this.draw(); }), button('Start race', () => g.solo(this.name, this.set), true), button('Back', () => this.go('menu'))],
       friends: () => this.friends(),
       joining: () => [el('h2', {}, `Joining ${g.link?.code ?? ''}`), el('p', { role: 'status' }, 'Looking for the room…'), button('Cancel', () => { this.screen = 'friends'; g.leave(); })],

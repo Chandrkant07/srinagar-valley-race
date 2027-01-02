@@ -10,14 +10,16 @@ export class TrackMap {
     const key = `${w} ${h} ${length}`;
     if (this.key !== key) { this.key = key; this.road = new Path2D(); for (let i = 0; i <= 200; i++) this.road.lineTo(...at(i / 200 * length)); }
     c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h); c.lineJoin = c.lineCap = 'round';
-    c.strokeStyle = '#8496a8'; c.lineWidth = 5; c.stroke(this.road); c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.stroke(this.road);
-    c.fillStyle = '#13202e'; c.font = '600 11px "Segoe UI",system-ui,sans-serif'; c.textAlign = 'center'; c.fillText('Finish', w / 2, 10); c.fillText('Start', w / 2, h - 3);
+    c.strokeStyle = '#17132b'; c.lineWidth = 8; c.stroke(this.road); c.strokeStyle = '#fff'; c.lineWidth = 4; // dark edge: there is no box behind the map
+    c.stroke(this.road);
+    c.fillStyle = '#fff'; c.font = '600 12px "Chakra Petch","Segoe UI",sans-serif'; c.textAlign = 'center';
+    for (const [word, y] of [['Finish', 13], ['Start', h - 5]]) { c.strokeStyle = '#17132b'; c.lineWidth = 4; c.strokeText(word, w / 2, y); c.fillText(word, w / 2, y); }
     // cars close together would hide each other: keep their dots a little apart, in race order, around yours
     const order = [...list].sort((a, b) => b.s - a.s), gap = 10 * length / (h - 2 * pad), spot = order.map(x => clamp(x.s, 0, length)), mid = Math.max(0, order.findIndex(x => x.me));
     for (let i = mid - 1; i >= 0; i--) spot[i] = Math.max(spot[i], spot[i + 1] + gap);
     for (let i = mid + 1; i < spot.length; i++) spot[i] = Math.min(spot[i], spot[i - 1] - gap);
     for (const x of [...list].sort((a, b) => a.me - b.me || a.s - b.s)) { // yours on top
-      c.beginPath(); c.arc(...at(spot[order.indexOf(x)]), x.me ? 6.5 : 4.5, 0, Math.PI * 2); c.fillStyle = x.entry.paint; c.fill(); c.lineWidth = x.me ? 2.5 : 1.5; c.strokeStyle = x.me ? '#13202e' : '#fff'; c.stroke();
+      c.beginPath(); c.arc(...at(spot[order.indexOf(x)]), x.me ? 6.5 : 4.5, 0, Math.PI * 2); c.fillStyle = x.entry.paint; c.fill(); c.strokeStyle = '#17132b'; c.lineWidth = x.me ? 6 : 4.5; c.stroke(); c.lineWidth = x.me ? 2.5 : 1.5; c.strokeStyle = x.me ? '#ffc629' : '#fff'; c.stroke(); c.fill();
     }
   }
 }
